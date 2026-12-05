@@ -1,52 +1,76 @@
 local M = {}
 
--- Explicit templates: the snip prefix is part of every completion label.
+local trigger = ">>"
 local braces = {
-    snipif = "if (${1:condition}) {\n\t$0\n}",
-    snipfor = "for (int ${1:i} = 0; $1 < ${2:count}; ++$1) {\n\t$0\n}",
+    ["if"] = "if (${1:condition}) {\n\t$0\n}",
+    ["for"] = "for (int ${1:i} = 0; $1 < ${2:count}; ++$1) {\n\t$0\n}",
 }
 local templates = {
-    c = vim.tbl_extend("force", braces, { snipmain = "int main(void) {\n\t$0\n\treturn 0;\n}" }),
-    cpp = vim.tbl_extend("force", braces, { snipmain = "int main() {\n\t$0\n\treturn 0;\n}" }),
-    cs = vim.tbl_extend("force", braces, { snipmain = "static void Main(string[] args) {\n\t$0\n}" }),
-    java = vim.tbl_extend("force", braces, { snipmain = "public static void main(String[] args) {\n\t$0\n}" }),
+    c = vim.tbl_extend("force", braces, { main = "int main(void) {\n\t$0\n\treturn 0;\n}" }),
+    cpp = vim.tbl_extend("force", braces, { main = "int main() {\n\t$0\n\treturn 0;\n}" }),
+    cs = vim.tbl_extend("force", braces, { main = "static void Main(string[] args) {\n\t$0\n}" }),
+    java = vim.tbl_extend("force", braces, { main = "public static void main(String[] args) {\n\t$0\n}" }),
     python = {
-        snipmain = 'if __name__ == "__main__":\n\t$0',
-        snipif = "if ${1:condition}:\n\t$0",
-        snipfor = "for ${1:item} in ${2:items}:\n\t$0",
-        snipfn = "def ${1:name}(${2:args}):\n\t$0",
+        main = 'if __name__ == "__main__":\n\t$0',
+        ["if"] = "if ${1:condition}:\n\t$0",
+        ["for"] = "for ${1:item} in ${2:items}:\n\t$0",
+        fn = "def ${1:name}(${2:args}):\n\t$0",
     },
     lua = {
-        snipif = "if ${1:condition} then\n\t$0\nend",
-        snipfor = "for ${1:i} = 1, ${2:count} do\n\t$0\nend",
-        snipfn = "local function ${1:name}(${2:args})\n\t$0\nend",
+        ["if"] = "if ${1:condition} then\n\t$0\nend",
+        ["for"] = "for ${1:i} = 1, ${2:count} do\n\t$0\nend",
+        fn = "local function ${1:name}(${2:args})\n\t$0\nend",
     },
     javascript = {
-        snipif = braces.snipif,
-        snipfor = "for (const ${1:item} of ${2:items}) {\n\t$0\n}",
-        snipfn = "function ${1:name}(${2:args}) {\n\t$0\n}",
+        ["if"] = braces["if"],
+        ["for"] = "for (const ${1:item} of ${2:items}) {\n\t$0\n}",
+        fn = "function ${1:name}(${2:args}) {\n\t$0\n}",
     },
 }
 templates.typescript = templates.javascript
-templates.javascriptreact = templates.javascript
-templates.typescriptreact = templates.javascript
+local react_component = "export default function ${1:Component}() {\n\treturn <div>$0</div>\n}"
+local react = vim.tbl_extend("force", templates.javascript, {
+    rfce = react_component,
+})
+templates.javascriptreact = react
+templates.typescriptreact = react
+
+function M.query(bufnr, before_cursor)
+    if not templates[vim.bo[bufnr].filetype] then return nil end
+    return before_cursor:match("%f[>]" .. trigger .. "([%w_]*)$")
+end
+
+local function request_query(bufnr, position, encoding)
+    local line = vim.api.nvim_buf_get_lines(bufnr, position.line, position.line + 1, false)[1] or ""
+    local byte = vim.str_byteindex(line, encoding, position.character, false)
+    return M.query(bufnr, line:sub(1, byte))
+end
+
+function M.has_trigger(bufnr, position, encoding)
+    return request_query(bufnr, position, encoding) ~= nil
+end
 
 function M.items(params)
     local current = vim.api.nvim_get_current_buf()
     local bufnr = vim.uri_from_bufnr(current) == params.textDocument.uri and current
         or vim.uri_to_bufnr(params.textDocument.uri)
-    local line = vim.api.nvim_buf_get_lines(bufnr, params.position.line, params.position.line + 1, false)[1] or ""
-    local byte = vim.str_byteindex(line, "utf-16", params.position.character, false)
-    local prefix = line:sub(1, byte):match("[%w_]+$") or ""
+    local position = params.position
+    local query = request_query(bufnr, position, "utf-16")
     local items = {}
-    if not vim.startswith(prefix, "snip") then return items end
-    for label, body in pairs(templates[vim.bo[bufnr].filetype] or {}) do
-        if vim.startswith(label, prefix) then
+    if not query then return items end
+    local filetype = vim.bo[bufnr].filetype
+    local range = {
+        start = { line = position.line, character = position.character - #trigger - #query },
+        ["end"] = position,
+    }
+    for label, body in pairs(templates[filetype]) do
+        if vim.startswith(label, query) then
             items[#items + 1] = {
-                label = label, filterText = label, insertText = body,
+                label = label, filterText = trigger .. label,
+                textEdit = { range = range, newText = body },
                 kind = vim.lsp.protocol.CompletionItemKind.Snippet,
                 insertTextFormat = vim.lsp.protocol.InsertTextFormat.Snippet,
-                documentation = { kind = "markdown", value = "```" .. vim.bo[bufnr].filetype .. "\n" .. body .. "\n```" },
+                documentation = { kind = "markdown", value = "```" .. filetype .. "\n" .. body .. "\n```" },
             }
         end
     end

@@ -91,9 +91,9 @@ standard-library names instead of seeing unrelated namespaces mixed in.
 
 The menu stays hidden while naming declarations, such as `int newName`,
 `const newName`, `def newName`, class names, and parameters. Types, initializer
-expressions, and member references still get suggestions; the explicit `snip`
-prefix also remains available. This uses syntax context, so an ambiguous bare
-name (such as Python's `newName` before typing `=`) still gets completion.
+expressions, and member references still get suggestions. This uses syntax context,
+so an ambiguous bare name (such as Python's `newName` before typing `=`) still
+gets completion.
 
 - **Tab / Shift Tab**, **Down / Up**, or **Ctrl n / p**: navigate suggestions.
 - **Enter** or **Ctrl y**: accept the selected suggestion. Enter inserts a normal
@@ -105,11 +105,10 @@ Tab still indents when the menu is closed. Normal suggestions include keywords,
 variables, functions, methods, types, fields, and imports. Function-call argument
 placeholders remain available, but code templates are hidden.
 
-Type **snip** to browse explicit templates, then narrow the name (for example,
-**snipmain**, **snipif**, **snipfor**, or **snipfn**, depending on the language).
-Accept with Enter; **Ctrl j / Ctrl k** move between template fields. These starter
-templates live in `lua/config/snippets.lua`; server-provided code templates are
-filtered out of the normal menu.
+Type **`>>`** to open the snippet menu. Keep typing to filter by name, such as
+**`>>main`** for a main function or **`>>rfce`** for a React component in `.jsx`
+and `.tsx` files. Select a snippet with **Tab** and press **Enter** to expand it.
+Use **Ctrl j / Ctrl k** to move between snippet fields.
 
 ## Debugging
 

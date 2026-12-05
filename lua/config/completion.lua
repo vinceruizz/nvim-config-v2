@@ -1,4 +1,5 @@
 local M = {}
+local snippets = require("config.snippets")
 
 -- Some servers (notably clangd) provide control-flow keywords only as
 -- snippets. Keep the word, without opting the user into a code template.
@@ -20,7 +21,7 @@ local function plain_keyword(item)
     if plain.textEdit then plain.textEdit.newText = word end
     plain.labelDetails, plain.detail = nil, nil
     plain.command, plain.additionalTextEdits = nil, nil
-    plain.documentation = "Keyword: " .. word .. ". Use snip for code templates."
+    plain.documentation = "Keyword: " .. word .. ". Type >> for code templates."
     plain._plain_keyword = true
     return plain
 end
@@ -63,10 +64,16 @@ function M.attach(client, bufnr)
         client.request = function(self, method, params, handler, buffer)
             if method == "textDocument/completion" and handler then
                 local original = handler
+                local is_snippet_source = self.name == "prefixed-snippets"
+                local snippet_query = not is_snippet_source and snippets.has_trigger(
+                    buffer or 0, params.position, self.offset_encoding)
                 handler = function(err, result, context, config)
+                    if snippet_query then
+                        return original(nil, { isIncomplete = true, items = {} }, context, config)
+                    end
                     if require("config.completion_context").is_declaration(context and context.bufnr or buffer) then
                         result = { isIncomplete = true, items = {} }
-                    elseif self.name ~= "prefixed-snippets" then
+                    elseif not is_snippet_source then
                         result = M.filter_result(result)
                     end
                     return original(err, result, context, config)
@@ -102,13 +109,30 @@ function M.attach(client, bufnr)
     })
 
     local group = vim.api.nvim_create_augroup("CompletionContext" .. bufnr, { clear = true })
+    local last_snippet_trigger
+    vim.api.nvim_create_autocmd("InsertLeave", {
+        group = group, buffer = bufnr,
+        callback = function() last_snippet_trigger = nil end,
+    })
     vim.api.nvim_create_autocmd({ "TextChangedI", "TextChangedP" }, {
         group = group, buffer = bufnr,
         callback = function()
-            -- Also dismiss cached candidates when typing changes the context.
             vim.schedule(function()
-                if vim.api.nvim_get_current_buf() == bufnr and vim.fn.pumvisible() == 1
-                    and require("config.completion_context").is_declaration(bufnr) then
+                if vim.api.nvim_get_current_buf() ~= bufnr or vim.fn.mode():sub(1, 1) ~= "i" then return end
+                local cursor = vim.api.nvim_win_get_cursor(0)
+                local before = vim.api.nvim_get_current_line():sub(1, cursor[2])
+                local query = snippets.query(bufnr, before)
+                local menu_open = vim.fn.pumvisible() == 1
+                -- Autotag inserts > directly, bypassing InsertCharPre.
+                if query == "" then
+                    -- Completing or dismissing the menu can restore the same text.
+                    if not vim.deep_equal(cursor, last_snippet_trigger) then
+                        last_snippet_trigger = cursor
+                        vim.lsp.completion.get()
+                    end
+                elseif query == nil and not menu_open then
+                    last_snippet_trigger = nil
+                elseif menu_open and require("config.completion_context").is_declaration(bufnr) then
                     vim.api.nvim_feedkeys(vim.keycode("<C-e>"), "n", false)
                 end
             end)
@@ -144,9 +168,7 @@ function M.attach(client, bufnr)
             if vim.snippet.active({ direction = direction }) then vim.snippet.jump(direction) end
         end, { buffer = bufnr, desc = direction == 1 and "Next snippet field" or "Previous snippet field" })
     end
-    if client.name ~= "prefixed-snippets" then
-        require("config.snippets").attach(bufnr)
-    end
+    if client.name ~= "prefixed-snippets" then snippets.attach(bufnr) end
 end
 
 return M

@@ -71,7 +71,8 @@ function M.setup()
         -- Explicit qualifiers such as std:: still complete normally.
         cmd = { "clangd", "--all-scopes-completion=false" },
     })
-    local servers = { "lua_ls", "pyright", "ts_ls", "csharp_ls", "jdtls" }
+    -- ts_ls covers JavaScript, TypeScript, and React's JSX/TSX filetypes.
+    local servers = { "lua_ls", "pyright", "ts_ls", "html", "cssls", "csharp_ls", "jdtls" }
     if vim.fn.executable("clangd") ~= 1 then
         servers[#servers + 1] = "clangd"
     end
@@ -79,7 +80,7 @@ function M.setup()
         -- The installer owns Mason package setup during bootstrap.
         ensure_installed = vim.env.NVIM_INSTALL_BOOTSTRAP == "1" and {} or servers,
         -- Java is started by nvim-jdtls to preserve its existing debug integration.
-        automatic_enable = { "lua_ls", "pyright", "ts_ls", "csharp_ls", "clangd" },
+        automatic_enable = { "lua_ls", "pyright", "ts_ls", "html", "cssls", "csharp_ls", "clangd" },
     })
     -- Prefer existing developer tools; Mason supplies clangd when absent.
     vim.lsp.enable("clangd")

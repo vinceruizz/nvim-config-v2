@@ -86,7 +86,7 @@ function M.is_declaration(bufnr)
     local row, col = cursor[1] - 1, cursor[2]
     local before = vim.api.nvim_get_current_line():sub(1, col)
     local word = before:match("[%w_$]+$")
-    if not word or vim.startswith(word, "snip") then return false end
+    if not word or require("config.snippets").query(bufnr, before) then return false end
     local at = col - 1
     local ok, node = pcall(function()
         local parser = vim.treesitter.get_parser(bufnr, lang)

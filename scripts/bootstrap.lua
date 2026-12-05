@@ -12,7 +12,7 @@ local function bootstrap()
     end
     require("lazy").load({ plugins = { "nvim-treesitter", "nvim-lspconfig", "nvim-dap" } })
 
-    local languages = { "lua", "python", "c", "cpp", "javascript", "typescript", "tsx", "java", "c_sharp" }
+    local languages = { "lua", "python", "c", "cpp", "javascript", "typescript", "tsx", "css", "html", "java", "c_sharp" }
     require("nvim-treesitter").install(languages):wait(300000)
     for _, language in ipairs(languages) do
         assert(vim.treesitter.language.add(language), "Parser installation failed: " .. language)
@@ -26,6 +26,7 @@ local function bootstrap()
 
     local packages = {
         "lua-language-server", "pyright", "typescript-language-server", "jdtls",
+        "html-lsp", "css-lsp",
         "codelldb", "debugpy", "js-debug-adapter", "java-debug-adapter",
     }
     if vim.fn.executable("clangd") ~= 1 then packages[#packages + 1] = "clangd" end

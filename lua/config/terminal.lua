@@ -1,6 +1,34 @@
 local M = {}
 local buffer, job, timer
 local hidden_timeout_ms = 5 * 60 * 1000
+local height_ratio = 0.30
+local editor_windows = {}
+
+local function resize_terminal()
+    if not buffer or not vim.api.nvim_buf_is_valid(buffer) then return end
+    for _, win in ipairs(vim.fn.win_findbuf(buffer)) do
+        local editor = editor_windows[win]
+        if editor and vim.api.nvim_win_is_valid(editor)
+            and vim.api.nvim_win_get_tabpage(editor) == vim.api.nvim_win_get_tabpage(win) then
+            local total = vim.api.nvim_win_get_height(editor) + vim.api.nvim_win_get_height(win)
+            -- Leave the code pane larger, even on short screens.
+            local height = math.max(1, math.min(math.floor(total * height_ratio), math.floor((total - 1) / 2)))
+            if vim.api.nvim_win_get_height(win) ~= height then
+                vim.api.nvim_win_set_height(win, height)
+            end
+        end
+    end
+end
+
+vim.api.nvim_create_autocmd("VimResized", {
+    group = vim.api.nvim_create_augroup("ProportionalTerminal", { clear = true }),
+    callback = function() vim.schedule(resize_terminal) end,
+})
+
+vim.api.nvim_create_autocmd("WinClosed", {
+    group = "ProportionalTerminal",
+    callback = function(event) editor_windows[tonumber(event.match)] = nil end,
+})
 
 local function cancel_timeout()
     if timer then
@@ -100,7 +128,11 @@ function M.toggle()
         terminate()
     end
 
+    local editor = vim.api.nvim_get_current_win()
     vim.cmd("belowright new")
+    local win = vim.api.nvim_get_current_win()
+    editor_windows[win] = editor
+    vim.wo[win].winfixheight = true
     if buffer then
         local empty = vim.api.nvim_get_current_buf()
         vim.api.nvim_win_set_buf(0, buffer)
@@ -108,6 +140,7 @@ function M.toggle()
     elseif not create_terminal() then
         return
     end
+    resize_terminal()
     vim.cmd("startinsert")
 end
 

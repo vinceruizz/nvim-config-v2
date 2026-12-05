@@ -32,12 +32,13 @@ vim.api.nvim_create_autocmd('LspAttach', {callback=function(ev)
         { 'int value = ma', true },
         { 'object.ma', true },
         { 'ma', true },
-        { 'snipma', true },
+        { 'snipma', false },
+        { '>>ma', true },
     }
     local function run(index)
         local case = cases[index]
         if not case then
-            print('PASS: declaration menus suppressed; types, expressions, members, and snip templates preserved')
+            print('PASS: declaration menus suppressed; ordinary completions and explicit snippets preserved')
             vim.cmd('qa!')
             return
         end
