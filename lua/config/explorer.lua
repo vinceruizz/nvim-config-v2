@@ -2,6 +2,13 @@ local M = {}
 local editors = {}
 local project_selected = false
 
+function M.project_directory()
+    -- Tree navigation can use a window-local cwd. Its root is the project
+    -- context even while an editing pane has a different local directory.
+    local core = package.loaded["nvim-tree.core"]
+    return (core and core.get_cwd()) or vim.fn.getcwd()
+end
+
 function M.change_project(path)
     if not path or vim.trim(path) == "" then return false end
     path = vim.fs.normalize(vim.fs.abspath(vim.fs.normalize(vim.trim(path))))
@@ -41,6 +48,15 @@ local function is_editor(win)
     return vim.api.nvim_win_is_valid(win)
         and vim.api.nvim_win_get_config(win).relative == ""
         and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
+end
+
+function M.editor_window()
+    local tab = vim.api.nvim_get_current_tabpage()
+    local win = editors[tab]
+    if win and is_editor(win) and vim.api.nvim_win_get_tabpage(win) == tab then return win end
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+        if is_editor(candidate) then return candidate end
+    end
 end
 
 function M.setup()
@@ -99,7 +115,7 @@ function M.toggle_focus()
     end
     local filepath = vim.api.nvim_buf_get_name(0)
     api.tree.open({
-        path = project_selected and vim.fn.getcwd()
+        path = project_selected and M.project_directory()
             or (filepath ~= "" and vim.fn.fnamemodify(filepath, ":p:h") or vim.fn.getcwd()),
         find_file = not project_selected and filepath ~= "",
         focus = true,

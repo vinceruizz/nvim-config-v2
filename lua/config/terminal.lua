@@ -3,6 +3,13 @@ local buffer, job, timer
 local hidden_timeout_ms = 5 * 60 * 1000
 local height_ratio = 0.30
 local editor_windows = {}
+local focus_returns = {}
+
+local function is_editor(win)
+    return win and vim.api.nvim_win_is_valid(win)
+        and vim.api.nvim_win_get_config(win).relative == ""
+        and vim.bo[vim.api.nvim_win_get_buf(win)].buftype == ""
+end
 
 local function resize_terminal()
     if not buffer or not vim.api.nvim_buf_is_valid(buffer) then return end
@@ -27,7 +34,10 @@ vim.api.nvim_create_autocmd("VimResized", {
 
 vim.api.nvim_create_autocmd("WinClosed", {
     group = "ProportionalTerminal",
-    callback = function(event) editor_windows[tonumber(event.match)] = nil end,
+    callback = function(event)
+        local win = tonumber(event.match)
+        editor_windows[win], focus_returns[win] = nil, nil
+    end,
 })
 
 local function cancel_timeout()
@@ -81,6 +91,8 @@ local function create_terminal()
     end
 
     vim.keymap.set("t", "<Esc>", [[<C-\><C-n>]], { buffer = buf, desc = "Leave terminal input mode" })
+    -- Two separate mode mappings keep a single Escape immediate.
+    vim.keymap.set("n", "<Esc>", M.toggle_focus, { buffer = buf, desc = "Return to editing pane" })
     vim.keymap.set("n", "q", M.toggle, { buffer = buf, desc = "Hide terminal split" })
     vim.keymap.set("t", "<C-g>", [[<C-\><C-n><Cmd>lua require("config.terminal").toggle()<CR>]], {
         buffer = buf,
@@ -124,8 +136,61 @@ function M.toggle()
         return
     end
 
+    M.focus()
+end
+
+function M.toggle_focus()
+    local win = vim.api.nvim_get_current_win()
+    if buffer and vim.api.nvim_get_current_buf() == buffer then
+        vim.cmd("stopinsert")
+        local target = focus_returns[win]
+        if not is_editor(target) then target = editor_windows[win] end
+        if not is_editor(target) then
+            for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+                if is_editor(candidate) then
+                    target = candidate
+                    break
+                end
+            end
+        end
+        if is_editor(target) then
+            vim.api.nvim_set_current_win(target)
+        else
+            -- The previous editing pane may have been closed.
+            vim.cmd("aboveleft new")
+            target = vim.api.nvim_get_current_win()
+        end
+        focus_returns[win] = target
+        return
+    end
+
+    M.focus()
+    if is_editor(win) and vim.api.nvim_get_current_buf() == buffer then
+        focus_returns[vim.api.nvim_get_current_win()] = win
+    end
+end
+
+function M.focus()
+    cancel_timeout()
+
     if buffer and (not vim.api.nvim_buf_is_valid(buffer) or not job or vim.fn.jobwait({ job }, 0)[1] ~= -1) then
         terminate()
+    end
+
+    if buffer then
+        local windows = vim.fn.win_findbuf(buffer)
+        local target = windows[1]
+        for _, win in ipairs(windows) do
+            if vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
+                target = win
+                break
+            end
+        end
+        if target then
+            vim.api.nvim_set_current_win(target)
+            vim.cmd("startinsert")
+            return
+        end
     end
 
     local editor = vim.api.nvim_get_current_win()

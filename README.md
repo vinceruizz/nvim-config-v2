@@ -11,6 +11,7 @@ My Neovim setup with switchable themes, a file explorer, and debugging built in.
 - Syntax highlighting and automatic bracket closing
 - Terminal and Codex panels that stay running when hidden
 - A built-in cheat sheet: **Space ?**
+- An amber status-bar summary of unsaved files, including hidden buffers
 
 ## Installation
 
@@ -50,7 +51,9 @@ On a Mac, finish any Apple Command Line Tools prompt and rerun if needed.
 | Space e | Switch between code and explorer |
 | Space fd / :Project | Change project folder by path |
 | Space ff / Space fg | Find files / search project text |
-| Space tt | Toggle terminal |
+| Space fu | Show unsaved files; Enter to open, Esc to dismiss |
+| Space tt (Normal mode) | Switch editor / terminal; press Esc first from terminal input |
+| Esc Esc (terminal) | Return to editor while keeping terminal visible |
 | Space cc | Toggle Codex |
 | gd / gr | Go to definition / find references |
 | Space rn | Rename a symbol |
@@ -63,6 +66,9 @@ On a Mac, finish any Apple Command Line Tools prompt and rerun if needed.
 | Space ut / Space ub | Choose theme / toggle transparency |
 
 ## Changing project folders
+
+In the explorer, **Enter** on a folder makes it the project folder; **l** expands
+it in place. Enter on a file opens it normally.
 
 Press **Space fd** (or run **:Project**) to enter a folder path, with directory
 completion. Relative paths start at Neovim's current working directory (`:pwd`);

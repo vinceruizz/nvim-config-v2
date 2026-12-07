@@ -32,6 +32,18 @@ local function on_attach(bufnr)
         vim.keymap.set("n", key, api.fs.rename, opts("Rename including extension"))
     end
 
+    vim.keymap.set("n", "<CR>", function()
+        local node = api.tree.get_node_under_cursor()
+        if not node or not node.absolute_path then return end
+
+        -- isdirectory also recognizes links to directories.
+        if vim.fn.isdirectory(node.absolute_path) == 1 then
+            require("config.explorer").change_project(node.absolute_path)
+        else
+            api.node.open.edit()
+        end
+    end, opts("Use folder as project or open file"))
+
     -- L: Expand folder or open file
     vim.keymap.set("n", "l", function()
         local node = api.tree.get_node_under_cursor()

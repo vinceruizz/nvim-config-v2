@@ -56,8 +56,8 @@ keymap("n", "<C-l>", "<C-w>l")
 
 -- Persistent terminal below the current editing pane
 keymap("n", "<leader>tt", function()
-    require("config.terminal").toggle()
-end, { desc = "Toggle terminal in horizontal split" })
+    require("config.terminal").toggle_focus()
+end, { desc = "Switch between editor and terminal" })
 
 -- Clear search highlighting
 keymap("n", "<Esc>", "<cmd>nohlsearch<CR>")
@@ -116,6 +116,11 @@ vim.keymap.set("n", "<leader>ff", function()
 end, {
     desc = "Find project files",
 })
+
+-- Unsaved files, including hidden and unnamed buffers.
+vim.keymap.set("n", "<leader>fu", function()
+    require("config.unsaved").open()
+end, { desc = "Show unsaved files" })
 
 -- Search word under cursor
 vim.keymap.set("n", "<leader>fw", function()
