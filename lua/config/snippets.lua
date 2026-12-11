@@ -28,9 +28,11 @@ local templates = {
     },
 }
 templates.typescript = templates.javascript
-local react_component = "export default function ${1:Component}() {\n\treturn <div>$0</div>\n}"
+local react_component = "export default function ${TM_FILENAME_BASE}() {\n\treturn (\n\t\t<div>\n\t\t\t$0\n\t\t</div>\n\t);\n}"
+local react_memo_component = "import { memo } from \"react\";\n\nfunction ${TM_FILENAME_BASE}() {\n\treturn (\n\t\t<div>\n\t\t\t$0\n\t\t</div>\n\t);\n}\n\nexport default memo(${TM_FILENAME_BASE});"
 local react = vim.tbl_extend("force", templates.javascript, {
     rfce = react_component,
+    rfmc = react_memo_component
 })
 templates.javascriptreact = react
 templates.typescriptreact = react
